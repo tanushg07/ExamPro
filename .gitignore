@@ -1,33 +1,45 @@
-# Python
+# Byte-compiled / cache
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-*.so
 .pytest_cache/
 .mypy_cache/
-.coverage
-htmlcov/
+.ruff_cache/
 
 # Virtual environments
-venv/
 .venv/
-venv_broken_20260409/
+venv/
+venv_*/
+env/
 
-# Environment and secrets
+# Uploaded archives
+*.zip
+
+# Secrets and local configuration
 .env
 .env.*
 !.env.example
 
-# Local runtime data
-instance/*.db
-instance/*.sqlite
-instance/*.sqlite3
+# Local runtime data (SQLite databases, uploads, logs)
+instance/
+*.db
+*.sqlite
+*.sqlite3
+*.log
 
-# IDE/editor
+# Test and coverage output
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Build output
+build/
+dist/
+*.egg-info/
+
+# Editors and OS files
 .vscode/
 .idea/
-
-# OS
+*.swp
 .DS_Store
 Thumbs.db

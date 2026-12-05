@@ -1,13 +1,14 @@
 from datetime import datetime, timezone
 
+
 def format_datetime(dt, format="%b %d, %Y %I:%M %p"):
     """
     Format a datetime object according to the given format
-    
+
     Args:
         dt: A datetime object
         format: The format to use (default: "%b %d, %Y %I:%M %p")
-        
+
     Returns:
         A formatted string representing the datetime
     """
@@ -20,29 +21,30 @@ def format_datetime(dt, format="%b %d, %Y %I:%M %p"):
             return dt
     return dt.strftime(format)
 
+
 def timesince(dt, default="just now"):
     """
     Returns a human-friendly string representing time passed since dt
-    
+
     Args:
         dt: A datetime object
         default: String to return if dt is in the future
-        
+
     Returns:
         A string like "2 minutes ago" or "3 days ago"
     """
     now = datetime.now(timezone.utc)
-    
+
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    
+
     diff = now - dt
-    
+
     seconds = diff.total_seconds()
-    
+
     if seconds < 0:
         return default
-    
+
     if seconds < 60:
         return f"{int(seconds)} seconds ago"
     if seconds < 3600:
@@ -60,9 +62,10 @@ def timesince(dt, default="just now"):
     if seconds < 31536000:
         months = seconds / 2592000
         return f"{int(months)} month{'s' if months != 1 else ''} ago"
-    
+
     years = seconds / 31536000
     return f"{int(years)} year{'s' if years != 1 else ''} ago"
+
 
 def format_timedelta(start, end):
     """Format the time difference between two datetime objects"""

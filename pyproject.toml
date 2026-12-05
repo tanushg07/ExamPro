@@ -1,0 +1,28 @@
+[project]
+name = "exampro"
+version = "1.0.0"
+description = "Role-based online examination platform built with Flask."
+requires-python = ">=3.11"
+
+[tool.black]
+line-length = 88
+target-version = ["py311"]
+extend-exclude = "migrations/versions"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = [
+    # Third-party deprecation noise from Werkzeug/SQLAlchemy on Python 3.12.
+    "ignore:ast.*:DeprecationWarning",
+    "ignore:Attribute s is deprecated:DeprecationWarning",
+    "ignore:datetime.datetime.utcnow:DeprecationWarning",
+]
+
+[tool.coverage.run]
+source = ["app", "config"]
+omit = ["app/__pycache__/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

@@ -1,0 +1,5 @@
+[flake8]
+max-line-length = 120
+exclude = .git,__pycache__,migrations/versions,venv,.venv
+# E231: false positive on f-string format specs such as f"{x:.1f}" with pycodestyle 2.10.
+extend-ignore = E231

@@ -1,20 +1,20 @@
-# Git
+# Keep the build context small and free of secrets.
 .git
+.github
 .gitignore
-
-# Python cache and venv
-__pycache__/
-*.py[cod]
-.pytest_cache/
-venv/
-.venv/
-venv_broken_20260409/
-
-# Local/runtime data
-instance/
 .env
 .env.*
-
-# IDE
-.vscode/
-.idea/
+!.env.example
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.coverage
+htmlcov
+venv
+.venv
+instance
+database/legacy
+docs
+tests
+*.md
+!README.md

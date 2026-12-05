@@ -1,251 +1,178 @@
-# EXAMPRO
+# ExamPro
 
-An online examination platform built with Flask that supports role-based workflows for admins, teachers, and students, including exam creation, timed attempts, grading, analytics, notifications, and anti-cheat event tracking.
+An online examination platform built with Flask. It supports role-based workflows for
+administrators, teachers, and students: exam authoring, timed attempts, grading, analytics,
+notifications, and anti-cheat event tracking.
 
-## Why This Project Exists
+## Features
 
-Most exam systems are either too rigid or too risky.
-ExamPro is designed to be practical for real classrooms while still enforcing exam integrity.
+- **Role-based access** for admins, teachers, and students.
+- **Exam authoring:** multiple-choice and text/code questions, publish/unpublish, availability
+  windows, optional randomisation and one-question-at-a-time delivery.
+- **Grading:** automatic MCQ scoring, manual grading queue, gradebook, and CSV export.
+- **Groups:** teachers create groups, students join, and exams are assigned to groups.
+- **Reviews:** students rate and review exams; teachers view reviews and averages.
+- **Notifications:** deadline reminders and exam/grade notifications, with optional email.
+- **Integrity signals:** attempts record IP, user agent, warning counts and security events.
+- **Operations:** health check endpoint, Docker image, gunicorn production server, CI pipeline.
 
-- Teachers can create, publish, review, and export exams.
-- Students can take timed exams and view results and reviews.
-- Admins can manage users, exams, settings, and system activity.
-- The app tracks security signals during attempts (focus loss, window switches, verification status, and more).
+## Quick start
 
-## Feature Blast
+Requires **Python 3.12** (3.11 also works).
 
-### Role-Based Experience
+```bash
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+cp .env.example .env                 # then edit SECRET_KEY at minimum
+python app.py                        # http://127.0.0.1:5000
+```
 
-- Admin panel for user and exam lifecycle operations.
-- Teacher dashboard with exam authoring, grading queue, analytics, gradebook, and exports.
-- Student dashboard for exam attempts, result viewing, and reviews.
+On first start the application creates any missing tables in the configured database.
 
-### Exam Authoring and Delivery
+## Configuration
 
-- MCQ and text/code-style question support.
-- Publish/unpublish workflow.
-- Availability windows (`available_from`, `available_until`).
-- Optional randomization and one-question-at-a-time delivery.
+All configuration comes from environment variables (see `.env.example`).
 
-### Security and Integrity Controls
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `APP_ENV` | `development` | `production` refuses to start without `SECRET_KEY`. |
+| `SECRET_KEY` | *required in production* | Session signing key. |
+| `DATABASE_URL` | `sqlite:///exampro_dev.db` | SQLAlchemy URL (SQLite, MySQL, or PostgreSQL). |
+| `SESSION_COOKIE_SECURE` | `true` | Set `false` only for local plain-HTTP testing. |
+| `ENABLE_SCHEDULER` | `true` | Runs deadline notifications inside the web process. |
+| `MAIL_*` | unset | SMTP settings for email notifications. |
+| `HOST`, `PORT`, `FLASK_DEBUG` | `127.0.0.1`, `5000`, `0` | Development server options. |
 
-- Attempt-level fields for browser fingerprint, IP, user agent, screen data, warnings, and verification status.
-- Event payload storage for browser/security warning streams.
-- Submission metadata support (submission IP, location, timezone).
+Generate a secret key with:
 
-### Data and Operations
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
 
-- SQLAlchemy models with relationships and indexes for exam and grading workloads.
-- Background task scheduler integration for notifications.
-- Docker support and GitHub Actions CI pipeline.
+## Running in production
 
-## Tech Stack
+```bash
+APP_ENV=production SECRET_KEY=... DATABASE_URL=... gunicorn --bind 0.0.0.0:5000 wsgi:app
+```
 
-- Python 3.11
-- Flask + Flask extensions (Login, WTForms, Migrate, Mail)
-- SQLAlchemy ORM
-- MySQL (CI) and SQLite (default local)
-- Pytest + Flake8 + Docker
+Keep `ENABLE_SCHEDULER` to a single process. With several gunicorn workers, set
+`ENABLE_SCHEDULER=false` and run the scheduler separately (see below), otherwise every worker
+sends its own notifications.
 
-Main dependencies are defined in `requirements.txt`.
+### Scheduled jobs
 
-## Project Structure
+Deadline notifications can run as a standalone job from cron or Task Scheduler:
+
+```bash
+python -m scripts.scheduler        # run from the project root
+```
+
+## Docker
+
+```bash
+docker compose up --build                       # local dev: SQLite in ./instance
+docker compose -f docker-compose.prod.yml up -d # production-style: PostgreSQL + web + scheduler
+```
+
+The production compose file requires `POSTGRES_PASSWORD` and `SECRET_KEY` in the environment or
+a `.env` file; it refuses to start without them.
+
+The image runs as a non-root user, serves through gunicorn, and exposes a health check at
+`/healthz` that verifies database connectivity.
+
+## Project layout
 
 ```text
 ExamPro/
-	app.py                     # Application entrypoint
-	config.py                  # Runtime configuration
-	app/
-		__init__.py              # App factory, extension wiring, blueprint registration
-		models.py                # Core domain models
-		auth.py                  # Authentication routes
-		routes.py                # Main, teacher, and student routes
-		admin_routes.py          # Admin routes
-		group_routes.py          # Group management routes
-		background_tasks.py      # Scheduler/task registration
-	templates/                 # Jinja templates
-	static/                    # CSS/JS/assets
-	tests/                     # Test suite
-	.github/workflows/ci.yml   # CI workflow
+├── app.py                      # Development entrypoint
+├── wsgi.py                     # Production entrypoint (gunicorn wsgi:app)
+├── config.py                   # Environment-driven configuration
+├── app/
+│   ├── __init__.py             # Application factory, extensions, blueprints, error pages
+│   ├── models.py               # SQLAlchemy models
+│   ├── auth.py                 # Login, logout, profile
+│   ├── routes.py               # Main, teacher, and student routes
+│   ├── admin_routes.py         # Admin routes
+│   ├── group_routes.py         # Group management
+│   ├── forms.py                # WTForms definitions
+│   ├── security.py             # Rate limiting, input sanitisation, security logging
+│   ├── exam_security.py        # Attempt integrity checks
+│   ├── notifications.py        # Notification creation
+│   ├── email.py                # Email delivery
+│   ├── background_tasks.py     # In-process scheduler
+│   ├── decorators.py           # Role-based access decorators
+│   ├── filters.py              # Jinja template filters
+│   └── enums.py                # Shared enumerations
+├── scripts/
+│   ├── create_db.py            # Create tables from models
+│   └── scheduler.py            # Run deadline notifications once
+├── migrations/                 # Alembic revisions (see docs/known-issues.md)
+├── database/legacy/            # Historical SQL schema dumps (reference only)
+├── examples/demo_questions.csv # Sample file for the question importer
+├── templates/                  # Jinja2 templates
+├── static/                     # CSS and JavaScript
+├── tests/                      # pytest suite
+├── docs/                       # Design notes and known issues
+└── .github/workflows/          # CI and CD pipelines
 ```
 
-## Quick Start (Local)
-
-### 1) Create and activate a virtual environment
-
-PowerShell:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
-
-Bash:
+## Development workflow
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
+make install-dev    # install runtime + dev dependencies
+make run            # development server with debug on
+make test           # run the test suite
+make lint           # flake8 + black --check
+make format         # auto-format with black
+make check          # lint + test (what CI runs)
+make coverage       # tests with a coverage report
 ```
 
-### 2) Install dependencies
+Install the pre-commit hooks once so formatting and linting run before each commit:
 
 ```bash
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+pre-commit install
 ```
 
-### 3) Configure environment variables
+### Testing
 
-Set these minimum values:
-
-- `SECRET_KEY` (required)
-- `DATABASE_URL` (optional for local; defaults to SQLite)
-
-Examples:
-
-SQLite (default local behavior in `config.py`):
-
-```env
-SECRET_KEY=dev-secret-change-me
-DATABASE_URL=sqlite:///exampro_dev.db
-```
-
-MySQL:
-
-```env
-SECRET_KEY=dev-secret-change-me
-DATABASE_URL=mysql+mysqlconnector://exam_user:exam_pass@127.0.0.1/exam_platform
-```
-
-### 4) Run the app
+The test suite uses a throwaway database. By default it creates a SQLite file in the system
+temp directory. To run against another database, set `TEST_DATABASE_URL`:
 
 ```bash
-python app.py
+TEST_DATABASE_URL=mysql+mysqlconnector://user:pass@127.0.0.1/exam_platform_test make test
 ```
 
-Server starts on:
+## Continuous integration
 
-- http://127.0.0.1:5000
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
 
-## Run With Docker
+1. Installs dependencies on Python 3.12.
+2. Runs flake8 and black in check mode.
+3. Runs the test suite with coverage against a MySQL 8 service container.
+4. Builds the Docker image and starts it, then checks `/healthz`.
 
-```bash
-docker compose up --build
-```
-
-The default compose setup runs the Flask app with:
-
-- Port `5000:5000`
-- SQLite database file mounted via `./instance`
-
-## Database Notes
-
-- Local default database is SQLite (`sqlite:///exampro_dev.db` when `DATABASE_URL` is not set).
-- CI uses MySQL 8 service and a dedicated test DB.
-- App startup includes connectivity checks and may create missing tables during boot.
-
-## Testing and Quality
-
-Run tests:
-
-```bash
-pytest -q tests
-```
-
-Run lint gate used by CI:
-
-```bash
-flake8 app.py app --exclude=*_backup.py,backup_* --count --select=E9,F63,F7,F82 --show-source --statistics
-```
-
-## CI Workflow
-
-The GitHub Actions workflow in `.github/workflows/ci.yml` performs:
-
-1. Python setup
-2. Dependency install
-3. MySQL service readiness and DB prep
-4. Lint checks
-5. App smoke check (`create_app()` import + initialization)
-6. Pytest suite execution
-7. Docker image build
-
-## Security-Centric Data Model Highlights
-
-From `app/models.py`, `ExamAttempt` includes fields for:
-
-- `browser_fingerprint`
-- `ip_address`
-- `warning_count`
-- `security_events`
-- `verification_status`
-- `server_side_checks`
-
-This is central to auditability and suspicious-behavior analysis.
-
-## Common Commands
-
-Install deps:
-
-```bash
-pip install -r requirements.txt
-```
-
-Run app:
-
-```bash
-python app.py
-```
-
-Run tests:
-
-```bash
-pytest -q tests
-```
-
-Build image:
-
-```bash
-docker build -t exampro:latest .
-```
+The `cd.yml` workflow publishes the image to GitHub Container Registry after CI passes on `main`.
 
 ## Troubleshooting
 
-### App fails to start
+- **`SECRET_KEY must be set when APP_ENV=production`**: export `SECRET_KEY` or set `APP_ENV=development`.
+- **Login does not persist over `http://`**: set `SESSION_COOKIE_SECURE=false` for local plain-HTTP.
+- **Container reported unhealthy**: check `docker compose logs web`; the health check fails
+  when the database is unreachable.
+- **Tests fail with stale data**: delete the temp file `exampro_pytest.db` in your system temp
+  directory and re-run.
 
-- Verify `SECRET_KEY` is present.
-- Verify DB URL format and database availability.
-- Check startup output from `app.py` for connection errors.
+## Known limitations
 
-### Tests fail in local environment
-
-- Ensure dependencies are installed in the active virtual environment.
-- Ensure no stale DB state conflicts with test expectations.
-- Re-run with verbose output:
-
-```bash
-pytest -vv tests
-```
-
-### Docker health checks fail
-
-- Confirm container logs:
-
-```bash
-docker compose logs -f web
-```
-
-- Confirm port `5000` is free locally.
+See [docs/known-issues.md](docs/known-issues.md) for the full list, including the migration
+history that needs to be rebaselined before schema changes can be applied with Alembic.
 
 ## Contributing
 
-1. Create a feature branch.
-2. Keep changes scoped and test-backed.
-3. Run lint + tests before opening a PR.
-4. Ensure CI passes.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-No license file is currently declared in this repository.
-
----
+No license has been declared for this project yet. Add a `LICENSE` file before distributing.

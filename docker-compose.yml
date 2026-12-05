@@ -1,18 +1,17 @@
+# Local development stack: the web app with a SQLite database in ./instance.
+# Start with:  docker compose up --build
+# Provide secrets via a local .env file (see .env.example).
 services:
   web:
     build: .
     container_name: exampro-web
+    env_file: .env
+    environment:
+      APP_ENV: development
+      DATABASE_URL: sqlite:////app/instance/exampro_dev.db
+      SESSION_COOKIE_SECURE: "false"
     ports:
       - "5000:5000"
-    environment:
-      DATABASE_URL: sqlite:///exampro_dev.db
-      SECRET_KEY: dev-secret-key-change-me
     volumes:
       - ./instance:/app/instance
-    healthcheck:
-      test: ["CMD", "python", "-c", "import sys, urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/healthz', timeout=3); sys.exit(0)"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
     restart: unless-stopped
